@@ -1,0 +1,116 @@
+package app.sobrio.launcher;
+
+import android.graphics.Canvas;
+import android.graphics.Paint;
+
+import java.text.Normalizer;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/** Letra de matriz de puntos de 5x7, dibujada con círculos: sin archivos de fuentes ni imágenes. */
+final class DotFont {
+    static final int ROWS = 7;
+
+    /** glifo[0] = ancho; glifo[1..7] = filas en bits. */
+    private static final Map<Character, int[]> GLYPHS = new HashMap<>();
+
+    private static void add(char c, int width, int... rows) {
+        int[] glyph = new int[ROWS + 1];
+        glyph[0] = width;
+        System.arraycopy(rows, 0, glyph, 1, ROWS);
+        GLYPHS.put(c, glyph);
+    }
+
+    static {
+        add('A', 5, 0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11);
+        add('B', 5, 0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E);
+        add('C', 5, 0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E);
+        add('D', 5, 0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E);
+        add('E', 5, 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F);
+        add('F', 5, 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10);
+        add('G', 5, 0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0E);
+        add('H', 5, 0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11);
+        add('I', 3, 7, 2, 2, 2, 2, 2, 7);
+        add('J', 5, 0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C);
+        add('K', 5, 0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11);
+        add('L', 5, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F);
+        add('M', 5, 0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11);
+        add('N', 5, 0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11);
+        add('Ñ', 5, 0x0E, 0x00, 0x11, 0x19, 0x15, 0x13, 0x11);
+        add('O', 5, 0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E);
+        add('P', 5, 0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10);
+        add('Q', 5, 0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D);
+        add('R', 5, 0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11);
+        add('S', 5, 0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E);
+        add('T', 5, 0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04);
+        add('U', 5, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E);
+        add('V', 5, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04);
+        add('W', 5, 0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11);
+        add('X', 5, 0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11);
+        add('Y', 5, 0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04);
+        add('Z', 5, 0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F);
+        add('0', 5, 0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E);
+        add('1', 5, 0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E);
+        add('2', 5, 0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F);
+        add('3', 5, 0x0E, 0x11, 0x01, 0x06, 0x01, 0x11, 0x0E);
+        add('4', 5, 0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02);
+        add('5', 5, 0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E);
+        add('6', 5, 0x0E, 0x10, 0x10, 0x1E, 0x11, 0x11, 0x0E);
+        add('7', 5, 0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08);
+        add('8', 5, 0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E);
+        add('9', 5, 0x0E, 0x11, 0x11, 0x0F, 0x01, 0x01, 0x0E);
+        add('%', 5, 0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03);
+        add('°', 2, 3, 3, 0, 0, 0, 0, 0);
+        add(':', 1, 0, 0, 1, 0, 1, 0, 0);
+        add('.', 1, 0, 0, 0, 0, 0, 0, 1);
+        add(',', 2, 0, 0, 0, 0, 0, 1, 2);
+        add('-', 3, 0, 0, 0, 7, 0, 0, 0);
+        add('!', 1, 1, 1, 1, 1, 1, 0, 1);
+        add('\'', 1, 1, 1, 0, 0, 0, 0, 0);
+        add(' ', 2, 0, 0, 0, 0, 0, 0, 0);
+    }
+
+    private DotFont() {}
+
+    /** Mayúsculas sin tildes, conservando la Ñ. */
+    static String prepare(String s) {
+        StringBuilder out = new StringBuilder();
+        for (char c : s.toUpperCase(Locale.getDefault()).toCharArray()) {
+            if (c == 'Ñ') out.append(c);
+            else out.append(Normalizer.normalize(String.valueOf(c), Normalizer.Form.NFD).replaceAll("\\p{M}+", ""));
+        }
+        return out.toString();
+    }
+
+    static boolean supports(String prepared) {
+        for (char c : prepared.toCharArray()) if (!GLYPHS.containsKey(c)) return false;
+        return true;
+    }
+
+    /** Ancho en puntos, con una columna de separación entre letras. */
+    static int columns(String prepared) {
+        int total = 0;
+        for (char c : prepared.toCharArray()) {
+            int[] glyph = GLYPHS.get(c);
+            if (glyph != null) total += glyph[0] + 1;
+        }
+        return Math.max(0, total - 1);
+    }
+
+    /** Dibuja desde la esquina superior izquierda; pitch es la distancia entre puntos. */
+    static void draw(Canvas canvas, String prepared, float x, float y, float pitch, Paint paint) {
+        float radius = pitch * 0.46f;
+        for (char c : prepared.toCharArray()) {
+            int[] glyph = GLYPHS.get(c);
+            if (glyph == null) continue;
+            for (int row = 0; row < ROWS; row++) {
+                for (int col = 0; col < glyph[0]; col++) {
+                    if ((glyph[row + 1] >> (glyph[0] - 1 - col) & 1) == 1)
+                        canvas.drawCircle(x + (col + 0.5f) * pitch, y + (row + 0.5f) * pitch, radius, paint);
+                }
+            }
+            x += (glyph[0] + 1) * pitch;
+        }
+    }
+}
