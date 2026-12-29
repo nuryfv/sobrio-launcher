@@ -13,12 +13,15 @@ final class CardBoard extends ViewGroup {
     private List<Logic.Card> cards = new ArrayList<>();
     private int[][] places = new int[0][];
     private int[] heights = new int[0];
-    private int columnWidth;
+    private int columnWidth, left;
+    /** Casilla máxima de la cuadrícula de cristal; 0 en el estilo de puntos, de alto libre. */
+    private final int cell;
 
-    CardBoard(Context context, int columns, int gap) {
+    CardBoard(Context context, int columns, int gap, int cell) {
         super(context);
         this.columns = columns;
         this.gap = gap;
+        this.cell = cell;
     }
 
     void setCards(List<Logic.Card> cards) {
@@ -39,11 +42,15 @@ final class CardBoard extends ViewGroup {
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec), n = cards.size();
         columnWidth = Math.max(1, (width - gap * (columns - 1)) / columns);
+        if (cell > 0) columnWidth = Math.min(cell, columnWidth);
+        left = (width - widthOf(columns)) / 2;
         int[] spans = new int[n];
         heights = new int[n];
         for (int i = 0; i < n; i++) {
             spans[i] = cards.get(i).span;
-            heights[i] = Math.round(cards.get(i).height * columnWidth / CardArt.WIDTH);
+            int rows = Logic.rows(cards.get(i).height);
+            heights[i] = cell > 0 ? rows * columnWidth + (rows - 1) * gap
+                    : Math.round(cards.get(i).height * columnWidth / CardArt.WIDTH);
         }
         places = Logic.pack(spans, heights, columns, gap);
         for (int i = 0; i < n; i++) {
@@ -61,7 +68,7 @@ final class CardBoard extends ViewGroup {
         for (int i = 0; i < cards.size() && i < heights.length; i++) {
             View child = frame(cards.get(i).type);
             if (child == null) continue;
-            int x = places[i][0] * (columnWidth + gap), y = places[i][1];
+            int x = left + places[i][0] * (columnWidth + gap), y = places[i][1];
             child.layout(x, y, x + widthOf(places[i][2]), y + heights[i]);
         }
     }

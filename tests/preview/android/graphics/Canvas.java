@@ -6,7 +6,7 @@ public class Canvas {
     public void save() { stack.push(g.getTransform()); } public void restore() { g.setTransform(stack.pop()); }
     public void scale(float x, float y) { g.scale(x, y); } public void translate(float x, float y) { g.translate(x, y); }
     public void rotate(float d) { g.rotate(Math.toRadians(d)); }
-    private void paint(Shape s, Paint p) { g.setColor(new Color(p.color, true));
+    private void paint(Shape s, Paint p) { g.setColor(new Color(p.color, true)); if (p.shader != null) g.setPaint(p.shader.awt);
         if (p.style == Paint.Style.STROKE) { g.setStroke(new BasicStroke(p.width, 1, 1)); g.draw(s); } else g.fill(s); }
     public void drawCircle(float x, float y, float r, Paint p) { paint(new Ellipse2D.Float(x - r, y - r, 2 * r, 2 * r), p); }
     public void drawRoundRect(RectF r, float a, float b, Paint p) { paint(new RoundRectangle2D.Float(r.left, r.top, r.right - r.left, r.bottom - r.top, 2 * a, 2 * b), p); }

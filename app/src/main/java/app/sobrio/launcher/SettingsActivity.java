@@ -5,10 +5,12 @@ import android.app.AlertDialog;
 import android.appwidget.AppWidgetHost;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.util.TypedValue;
@@ -114,8 +116,8 @@ public final class SettingsActivity extends Activity implements AppRepo.Listener
             @Override public void run() { open(new Intent(Settings.ACTION_HOME_SETTINGS)); }
         });
 
-        choice(R.string.home_style, "home_style", R.string.style_classic, R.string.style_dots);
-        final boolean dots = config.is("home_style", "dots");
+        choice(R.string.home_style, "home_style", R.string.style_classic, R.string.style_dots, R.string.style_glass);
+        final boolean dots = !config.is("home_style", "classic"), glass = config.is("home_style", "glass");
 
         section(R.string.sec_home);
         action(R.string.pick_favorites, count(repo.favorites().size()), new Runnable() {
@@ -124,12 +126,12 @@ public final class SettingsActivity extends Activity implements AppRepo.Listener
         action(R.string.order_favorites, null, new Runnable() {
             @Override public void run() { orderFavorites(); }
         });
-        if (dots) dotsRows();
+        if (dots) cardRows(glass);
         else classicRows();
 
         section(R.string.sec_apps);
         choice(R.string.style, "style", R.string.style_icons_text, R.string.style_icons, R.string.style_text);
-        if (dots) toggle(R.string.mono_icons, "mono_icons");
+        if (dots) toggle(glass ? R.string.glass_icons : R.string.mono_icons, "mono_icons");
         else toggle(R.string.grayscale, "grayscale");
         slider(R.string.icon_size, "icon_size", 4);
         slider(R.string.text_size, "text_size", 1);
@@ -141,6 +143,11 @@ public final class SettingsActivity extends Activity implements AppRepo.Listener
 
         section(R.string.sec_look);
         choice(R.string.theme, "theme", R.string.theme_system, R.string.theme_light, R.string.theme_dark, R.string.theme_black);
+        if (glass) {
+            choice(R.string.glass_tint, "glass_tint", R.string.tint_navy, R.string.tint_graphite, R.string.tint_forest, R.string.tint_plum);
+            toggle(R.string.glass_grid, "glass_grid");
+            toggle(R.string.photo_tint, "photo_tint");
+        }
         choice(R.string.background, "background", R.string.bg_solid, R.string.bg_wallpaper);
         if (config.is("background", "wallpaper")) {
             slider(R.string.dim, "dim", 5);
@@ -154,6 +161,12 @@ public final class SettingsActivity extends Activity implements AppRepo.Listener
         section(R.string.sec_screen);
         choice(R.string.orientation, "orientation", R.string.orient_auto, R.string.orient_landscape, R.string.orient_portrait);
         toggle(R.string.fullscreen, "fullscreen");
+        // La barra de tareas existe en pantallas grandes desde Android 12L.
+        if (Build.VERSION.SDK_INT >= 32 && getResources().getConfiguration().smallestScreenWidthDp >= 600) {
+            action(R.string.taskbar, getString(R.string.taskbar_sub), new Runnable() {
+                @Override public void run() { taskbarHelp(); }
+            });
+        }
 
         section(R.string.sec_backup);
         action(R.string.export, getString(R.string.export_sub), new Runnable() {
@@ -184,22 +197,24 @@ public final class SettingsActivity extends Activity implements AppRepo.Listener
         slider(R.string.cols_home, "cols_home", 1);
     }
 
-    private void dotsRows() {
+    private void cardRows(boolean glass) {
         final Runnable refill = new Runnable() {
             @Override public void run() { fill(); }
         };
-        slider(R.string.card_cols, "card_cols", 1);
+        if (glass) slider(R.string.glass_cell, "glass_cell", 2);
+        else slider(R.string.card_cols, "card_cols", 1);
+        toggle(R.string.show_dock, "show_dock");
         String name = config.str("user_name");
         action(R.string.user_name, name.isEmpty() ? getString(R.string.not_set) : name, new Runnable() {
-            @Override public void run() { DotsHome.askText(SettingsActivity.this, palette, R.string.user_name, "user_name", refill); }
+            @Override public void run() { CardHome.askText(SettingsActivity.this, palette, R.string.user_name, "user_name", refill); }
         });
         String phrase = config.str("phrase");
         action(R.string.phrase, phrase.isEmpty() ? getString(R.string.phrase_default) : phrase, new Runnable() {
-            @Override public void run() { DotsHome.askText(SettingsActivity.this, palette, R.string.phrase, "phrase", refill); }
+            @Override public void run() { CardHome.askText(SettingsActivity.this, palette, R.string.phrase, "phrase", refill); }
         });
         String city = config.str("city").split("\\|")[0];
         action(R.string.city, (city.isEmpty() ? getString(R.string.not_set) : city) + " · " + getString(R.string.weather_source), new Runnable() {
-            @Override public void run() { DotsHome.askCity(SettingsActivity.this, palette, refill); }
+            @Override public void run() { CardHome.askCity(SettingsActivity.this, palette, refill); }
         });
         if (!city.isEmpty()) action(R.string.city_remove, null, new Runnable() {
             @Override public void run() {
@@ -422,7 +437,8 @@ public final class SettingsActivity extends Activity implements AppRepo.Listener
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.reset, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
-                        new AppWidgetHost(getApplicationContext(), DotsHome.HOST_ID).deleteHost();
+                        new AppWidgetHost(getApplicationContext(), CardHome.HOST_ID).deleteHost();
+                        Photos.deleteAll(getApplicationContext());
                         config.reset();
                         repo.reload(); // Restaura nombres y favoritos sugeridos.
                         recreate();
@@ -431,6 +447,40 @@ public final class SettingsActivity extends Activity implements AppRepo.Listener
     }
 
     // ---- Sistema y archivos ----
+
+    /** Launcher que venía con la tablet: es quien dibuja la barra de tareas. */
+    private ResolveInfo originalLauncher() {
+        ResolveInfo best = null;
+        for (ResolveInfo info : getPackageManager().queryIntentActivities(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)) {
+            String pkg = info.activityInfo.packageName;
+            boolean system = (info.activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+            if (!system || pkg.equals(getPackageName()) || pkg.equals("com.android.settings")) continue;
+            if (pkg.equals("com.tblenovo.launcher") || pkg.equals("com.zui.launcher")) return info;
+            if (best == null || info.priority > best.priority) best = info;
+        }
+        return best;
+    }
+
+    private void taskbarHelp() {
+        final ResolveInfo launcher = originalLauncher();
+        AlertDialog.Builder builder = new AlertDialog.Builder(this, palette.dialogTheme)
+                .setTitle(R.string.taskbar).setMessage(R.string.taskbar_help).setNegativeButton(R.string.cancel, null);
+        if (launcher != null) {
+            final String pkg = launcher.activityInfo.packageName;
+            final Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .setClassName(pkg, launcher.activityInfo.name);
+            builder.setPositiveButton(R.string.taskbar_launcher, new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int which) { open(home); }
+            });
+            final Intent preferences = new Intent("android.intent.action.APPLICATION_PREFERENCES").setPackage(pkg);
+            if (getPackageManager().resolveActivity(preferences, 0) != null)
+                builder.setNeutralButton(R.string.taskbar_settings, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) { open(preferences); }
+                });
+        }
+        builder.show();
+    }
 
     private boolean isDefault() {
         ResolveInfo home = getPackageManager().resolveActivity(

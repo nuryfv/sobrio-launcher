@@ -13,15 +13,28 @@ import android.view.Window;
 final class Palette {
     final boolean dark;
     final int background, drawer, text, muted, line, ripple, card, accent;
+    /** Final del degradado y líneas del estilo de cristal; 0 si no se usan. */
+    final int backgroundEnd, grid;
+    final boolean glass;
     final int popupTheme, dialogTheme;
 
-    private Palette(boolean dark, boolean black, boolean dots) {
+    private Palette(boolean dark, boolean black, String style, String tint) {
+        boolean dots = style.equals("dots");
+        glass = style.equals("glass");
         this.dark = dark;
         int plain = black ? 0xFF000000 : dark ? 0xFF121416 : 0xFFF5F5F3;
         // El estilo de puntos va sobre gris medio; la lista de apps y los ajustes usan el fondo liso.
-        background = !dots ? plain : black ? 0xFF000000 : dark ? 0xFF55585B : 0xFFC9CBCD;
-        drawer = plain;
-        card = black ? 0xFF1B1C1E : 0xFF101112;
+        int[] colors = tint.equals("graphite") ? new int[]{0xFF2A2D31, 0xFF0E1013, 0xFFE6E7E9, 0xFFC6C9CD}
+                : tint.equals("forest") ? new int[]{0xFF17352F, 0xFF071713, 0xFFDDEBE4, 0xFFB9D0C5}
+                : tint.equals("plum") ? new int[]{0xFF35253F, 0xFF130B1B, 0xFFECE2F1, 0xFFCFBDD8}
+                : new int[]{0xFF1B3145, 0xFF081528, 0xFFDCE6EE, 0xFFB9C8D6};
+        if (glass) background = black ? 0xFF000000 : colors[dark ? 0 : 2];
+        else background = !dots ? plain : black ? 0xFF000000 : dark ? 0xFF55585B : 0xFFC9CBCD;
+        backgroundEnd = !glass || black ? background : colors[dark ? 1 : 3];
+        grid = dark ? 0x1AFFFFFF : 0x59FFFFFF;
+        drawer = !glass || black ? plain : dark ? mix(background, backgroundEnd) : background;
+        if (glass) card = dark ? 0x3DDCE8F5 : 0xD91D2B39;
+        else card = black ? 0xFF1B1C1E : 0xFF101112;
         accent = 0xFFF0321E;
         text = dark ? 0xFFECEEF0 : 0xFF17191B;
         muted = dark ? 0xFFA3A9AF : 0xFF5C6166;
@@ -39,7 +52,11 @@ final class Palette {
             int night = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
             dark = night != Configuration.UI_MODE_NIGHT_NO;
         }
-        return new Palette(dark, theme.equals("black"), config.is("home_style", "dots"));
+        return new Palette(dark, theme.equals("black"), config.str("home_style"), config.str("glass_tint"));
+    }
+
+    private static int mix(int a, int b) {
+        return 0xFF000000 | ((a >> 1 & 0x7F7F7F) + (b >> 1 & 0x7F7F7F));
     }
 
     int backgroundWithAlpha(int percent) {

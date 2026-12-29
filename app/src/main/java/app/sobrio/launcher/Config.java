@@ -80,6 +80,8 @@ final class Config {
         revision++;
     }
 
+    private static boolean isCards(String key) { return key.equals("cards") || key.equals("glass_cards"); }
+
     String exportJson() throws JSONException {
         JSONObject settings = new JSONObject();
         for (Map.Entry<String, Logic.Spec> e : Logic.SPECS.entrySet()) {
@@ -87,7 +89,7 @@ final class Config {
             Object value;
             if (def instanceof Boolean) value = bool(e.getKey());
             else if (def instanceof Integer) value = num(e.getKey());
-            else if (e.getKey().equals("cards")) value = Logic.withoutWidgets(str("cards"));
+            else if (isCards(e.getKey())) value = Logic.withoutWidgets(str(e.getKey()));
             else value = str(e.getKey());
             settings.put(e.getKey(), value);
         }
@@ -104,7 +106,7 @@ final class Config {
         for (String key : Logic.SPECS.keySet()) {
             if (!settings.has(key)) continue;
             Object value = settings.get(key);
-            if (key.equals("cards")) value = Logic.importCards(String.valueOf(value), str("cards"));
+            if (isCards(key)) value = Logic.importCards(String.valueOf(value), str(key));
             put(editor, key, value);
         }
         editor.putBoolean("_seeded", true).apply();

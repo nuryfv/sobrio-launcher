@@ -11,6 +11,7 @@ final class SwipeFrame extends FrameLayout {
     interface Listener {
         /** @return true si el gesto se usó y los hijos deben soltarlo. */
         boolean onSwipe(boolean up, float startX, float startY);
+        boolean onSwipeSide(boolean toLeft, float startX, float startY);
     }
 
     private final float threshold;
@@ -24,15 +25,17 @@ final class SwipeFrame extends FrameLayout {
     }
 
     /** Busca bajo el dedo algo que todavía pueda desplazarse en esa dirección. */
-    static boolean canScroll(View view, float x, float y, int direction) {
+    static boolean canScroll(View view, float x, float y, int direction) { return canScroll(view, x, y, direction, false); }
+
+    static boolean canScroll(View view, float x, float y, int direction, boolean sideways) {
         if (view.getVisibility() != View.VISIBLE) return false;
-        if (view.canScrollVertically(direction)) return true;
+        if (sideways ? view.canScrollHorizontally(direction) : view.canScrollVertically(direction)) return true;
         if (!(view instanceof ViewGroup)) return false;
         ViewGroup group = (ViewGroup) view;
         for (int i = group.getChildCount() - 1; i >= 0; i--) {
             View child = group.getChildAt(i);
             float cx = x + view.getScrollX() - child.getLeft(), cy = y + view.getScrollY() - child.getTop();
-            if (cx >= 0 && cy >= 0 && cx < child.getWidth() && cy < child.getHeight() && canScroll(child, cx, cy, direction))
+            if (cx >= 0 && cy >= 0 && cx < child.getWidth() && cy < child.getHeight() && canScroll(child, cx, cy, direction, sideways))
                 return true;
         }
         return false;
@@ -60,7 +63,9 @@ final class SwipeFrame extends FrameLayout {
                 float dy = event.getY() - startY;
                 if (tracking && Math.max(dx, Math.abs(dy)) > threshold) {
                     tracking = false;
-                    if (listener != null && Math.abs(dy) > 1.5f * dx && listener.onSwipe(dy < 0, startX, startY)) {
+                    boolean vertical = Math.abs(dy) > 1.5f * dx, side = dx > 1.5f * Math.abs(dy);
+                    if (listener != null && (vertical && listener.onSwipe(dy < 0, startX, startY)
+                            || side && listener.onSwipeSide(event.getX() < startX, startX, startY))) {
                         consumed = true;
                         MotionEvent cancel = MotionEvent.obtain(event);
                         cancel.setAction(MotionEvent.ACTION_CANCEL);

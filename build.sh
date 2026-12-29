@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Compila sin Android Studio en Debian/Ubuntu:
+# Builds the APK without Android Studio, on Debian or Ubuntu:
 #   sudo apt install openjdk-21-jdk-headless aapt apksigner zipalign dalvik-exchange libandroid-23-java
+# Signs with a throwaway local key unless SOBRIO_KEYSTORE and SOBRIO_KEYSTORE_PASSWORD are set.
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION_CODE=2 VERSION_NAME=2.0
+VERSION_CODE=3 VERSION_NAME=3.0
 SDK=/usr/lib/android-sdk/platforms/android-23/android.jar
 OUT=build/manual
 rm -rf $OUT; mkdir -p $OUT/gen $OUT/classes
@@ -18,7 +19,16 @@ javac -nowarn -Xlint:-options -source 8 -target 8 -bootclasspath $SDK -cp $OUT/s
 dalvik-exchange --dex --min-sdk-version=23 --output=$OUT/classes.dex $OUT/classes
 (cd $OUT && aapt add base.apk classes.dex >/dev/null)
 zipalign -f -p 4 $OUT/base.apk $OUT/aligned.apk
-apksigner sign --ks sobrio.keystore --ks-pass pass:sobrio123 --ks-key-alias sobrio \
+if [ -n "${SOBRIO_KEYSTORE:-}" ]; then
+  KEY=$SOBRIO_KEYSTORE KEY_ALIAS=${SOBRIO_KEY_ALIAS:-sobrio}
+  : "${SOBRIO_KEYSTORE_PASSWORD:?Set SOBRIO_KEYSTORE_PASSWORD}"
+else
+  KEY=debug.keystore KEY_ALIAS=debug SOBRIO_KEYSTORE_PASSWORD=android
+  [ -f $KEY ] || keytool -genkeypair -keystore $KEY -storetype PKCS12 -storepass android -alias debug \
+    -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Sobrio Debug"
+fi
+export SOBRIO_KEYSTORE_PASSWORD
+apksigner sign --ks "$KEY" --ks-pass env:SOBRIO_KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" \
   --out sobrio-launcher.apk $OUT/aligned.apk
 rm -f sobrio-launcher.apk.idsig
-echo "Listo: sobrio-launcher.apk"
+echo "Done: sobrio-launcher.apk"
