@@ -19,6 +19,12 @@ final class CardData {
 
     // Reloj
     String weekday = "", day = "", time = "", greeting = "";
+    int hour, minute;
+    String shortDate = "";
+    // Calendario del mes: título, iniciales, huecos antes del día 1, días y día de hoy
+    String monthTitle = "";
+    String[] weekLetters = new String[0];
+    int monthOffset, monthDays, monthToday;
     // Mensaje
     String hello = "", phrase = "";
     // Batería
@@ -26,7 +32,7 @@ final class CardData {
     int battery = -1;
     // Clima
     boolean weatherReady;
-    String weatherHint = "", temperature = "", sky = "", city = "";
+    String weatherHint = "", temperature = "", sky = "", city = "", range = "";
     int skyKind;
     double[] hourly = new double[0];
     String[] hourLabels = new String[0];

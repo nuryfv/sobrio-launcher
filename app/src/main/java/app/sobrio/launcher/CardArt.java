@@ -13,7 +13,7 @@ import java.util.Map;
  * Dibuja las tarjetas propias. Todo se expresa sobre un ancho de referencia de 240 unidades y se
  * escala al tamaño real. Solo se redibuja cuando cambia un dato.
  */
-final class CardArt {
+class CardArt {
     static final float WIDTH = 240;
 
     static final int SUN = 0, MOON = 1, PARTLY = 2, CLOUD = 3, FOG = 4, RAIN = 5, SNOW = 6, STORM = 7;
@@ -37,12 +37,14 @@ final class CardArt {
         }
     }
 
-    private final int cardColor, onCard, mutedOnCard, lightCard, onLight, onBackground, accent;
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF rect = new RectF();
-    private final Path path = new Path();
+    protected final int cardColor, onCard, mutedOnCard, lightCard, onLight, onBackground, accent;
+    /** Botones y barras destacadas, su contenido, y las barras apagadas. */
+    protected int strong = 0xFFFFFFFF, onStrong = 0xFF101011, faint = 0xFF4A4C4F;
+    protected final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    protected final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    protected final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    protected final RectF rect = new RectF();
+    protected final Path path = new Path();
 
     CardArt(int cardColor, int onCard, int mutedOnCard, int lightCard, int onLight, int onBackground, int accent) {
         this.cardColor = cardColor;
@@ -60,7 +62,7 @@ final class CardArt {
     /** Dibuja la tarjeta y deja en hits las zonas que responden al toque. */
     void draw(Canvas canvas, String type, CardData d, float width, float height, Map<String, RectF> hits) {
         hits.clear();
-        float s = Math.min(width / WIDTH, height / height(type));
+        float s = Math.min(width / WIDTH, height / referenceHeight(type));
         float w = width / s, h = height / s;
         canvas.save();
         canvas.scale(s, s);
@@ -74,31 +76,37 @@ final class CardArt {
             case "usage": usage(canvas, d, w, h); break;
             case "music": music(canvas, d, w, h, hits); break;
             case "storage": storage(canvas, d, w, h); break;
-            default: card(canvas, w, h, cardColor);
+            default: extra(canvas, type, d, w, h);
         }
         canvas.restore();
         for (RectF hit : hits.values()) hit.set(hit.left * s, hit.top * s, hit.right * s, hit.bottom * s);
     }
 
+    /** Alto para el que está pensado el dibujo; otros estilos pueden cambiarlo. */
+    protected int referenceHeight(String type) { return height(type); }
+
+    /** Tarjetas que solo tienen otros estilos. */
+    protected void extra(Canvas c, String type, CardData d, float w, float h) { card(c, w, h, cardColor); }
+
     static Map<String, RectF> newHits() { return new LinkedHashMap<>(); }
 
     // ---- Piezas ----
 
-    private void card(Canvas c, float w, float h, int color) {
+    protected void card(Canvas c, float w, float h, int color) {
         fill.setColor(color);
         rect.set(0, 0, w, h);
         c.drawRoundRect(rect, 20, 20, fill);
     }
 
-    private void mono(Canvas c, String s, float x, float baseline, float size, int color, float maxWidth) {
+    protected void mono(Canvas c, String s, float x, float baseline, float size, int color, float maxWidth) {
         type(c, s, x, baseline, size, color, maxWidth, Typeface.MONOSPACE, 0.04f);
     }
 
-    private void sans(Canvas c, String s, float x, float baseline, float size, int color, float maxWidth) {
+    protected void sans(Canvas c, String s, float x, float baseline, float size, int color, float maxWidth) {
         type(c, s, x, baseline, size, color, maxWidth, Typeface.SANS_SERIF, 0);
     }
 
-    private void type(Canvas c, String s, float x, float baseline, float size, int color, float maxWidth,
+    protected void type(Canvas c, String s, float x, float baseline, float size, int color, float maxWidth,
                       Typeface face, float spacing) {
         text.setTypeface(face);
         text.setTextSize(size);
@@ -107,7 +115,7 @@ final class CardArt {
         c.drawText(fit(s, maxWidth), x, baseline, text);
     }
 
-    private String fit(String s, float maxWidth) {
+    protected String fit(String s, float maxWidth) {
         if (text.measureText(s) <= maxWidth) return s;
         int end = s.length();
         while (end > 0 && text.measureText(s.substring(0, end).trim() + "…") > maxWidth) end--;
@@ -115,7 +123,7 @@ final class CardArt {
     }
 
     /** Texto de puntos que se encoge si no cabe; con letras no soportadas usa la fuente normal. */
-    private void dots(Canvas c, String s, float x, float y, float pitch, int color, float maxWidth) {
+    protected void dots(Canvas c, String s, float x, float y, float pitch, int color, float maxWidth) {
         String prepared = DotFont.prepare(s);
         if (!DotFont.supports(prepared)) {
             mono(c, s, x, y + pitch * 6.5f, pitch * 7, color, maxWidth);
@@ -126,16 +134,16 @@ final class CardArt {
         DotFont.draw(c, prepared, x, y + (pitch - p) * DotFont.ROWS / 2, p, fill);
     }
 
-    private void dot(Canvas c, float x, float y, float r, int color) {
+    protected void dot(Canvas c, float x, float y, float r, int color) {
         fill.setColor(color);
         c.drawCircle(x, y, r, fill);
     }
 
-    private void line(Canvas c, float x1, float y1, float x2, float y2) { c.drawLine(x1, y1, x2, y2, stroke); }
+    protected void line(Canvas c, float x1, float y1, float x2, float y2) { c.drawLine(x1, y1, x2, y2, stroke); }
 
     // ---- Tarjetas ----
 
-    private void clock(Canvas c, CardData d, float w, float h) {
+    protected void clock(Canvas c, CardData d, float w, float h) {
         float y = (h - 146) / 2, x = 6, room = w - 12;
         mono(c, d.weekday, x, y + 14, 14, onBackground, room);
         mono(c, d.day, x, y + 34, 14, onBackground, room);
@@ -152,7 +160,7 @@ final class CardArt {
         dot(c, x + text.measureText(greeting) + 9, base - 4.5f, 4, accent);
     }
 
-    private void weather(Canvas c, CardData d, float w, float h) {
+    protected void weather(Canvas c, CardData d, float w, float h) {
         card(c, w, h, cardColor);
         if (!d.weatherReady) {
             sky(c, PARTLY, 20, 24, 4.2f);
@@ -190,7 +198,7 @@ final class CardArt {
         }
     }
 
-    private void sky(Canvas c, int kind, float x, float y, float p) {
+    protected void sky(Canvas c, int kind, float x, float y, float p) {
         if (kind == SUN || kind == PARTLY) {
             float cx = x + (kind == SUN ? 7 : 9) * p, cy = y + (kind == SUN ? 7 : 5) * p, r = (kind == SUN ? 3.6f : 2.8f) * p;
             for (int i = 0; i < 16; i++) {
@@ -235,13 +243,13 @@ final class CardArt {
         }
     }
 
-    private void cloud(Canvas c, float x, float y, float p) {
+    protected void cloud(Canvas c, float x, float y, float p) {
         for (int row = 0; row < CLOUD_DOTS.length; row++)
             for (int col = 0; col < CLOUD_DOTS[row].length(); col++)
                 if (CLOUD_DOTS[row].charAt(col) == '#') dot(c, x + (col + 0.5f) * p, y + (row + 0.5f) * p, p * 0.42f, onCard);
     }
 
-    private void message(Canvas c, CardData d, float w, float h) {
+    protected void message(Canvas c, CardData d, float w, float h) {
         card(c, w, h, cardColor);
         dots(c, d.hello, 20, 22, 2.7f, onCard, w - 40);
         for (float x = 22; x < w - 60; x += 7) dot(c, x, 60, 0.9f, mutedOnCard);
@@ -253,7 +261,7 @@ final class CardArt {
         }
     }
 
-    private void wrap(Canvas c, String s, float x, float baseline, float size, float maxWidth, float leading,
+    protected void wrap(Canvas c, String s, float x, float baseline, float size, float maxWidth, float leading,
                       int maxLines, int color) {
         text.setTypeface(Typeface.SANS_SERIF);
         text.setTextSize(size);
@@ -270,7 +278,7 @@ final class CardArt {
         }
     }
 
-    private void battery(Canvas c, CardData d, float w, float h) {
+    protected void battery(Canvas c, CardData d, float w, float h) {
         card(c, w, h, lightCard);
         float y = (h - 84) / 2;
         mono(c, d.batteryTitle, 22, y + 11, 13, onLight, w - 90);
@@ -289,7 +297,7 @@ final class CardArt {
         }
     }
 
-    private void storage(Canvas c, CardData d, float w, float h) {
+    protected void storage(Canvas c, CardData d, float w, float h) {
         card(c, w, h, cardColor);
         float y = (h - 78) / 2;
         mono(c, d.storageTitle, 20, y + 10, 12, onCard, w - 40);
@@ -297,11 +305,11 @@ final class CardArt {
         int n = Math.round((w - 40) / 6);
         int on = Math.round(n * d.storageUsed / 100f);
         for (int row = 0; row < 2; row++) for (int i = 0; i < n; i++)
-            dot(c, 22 + i * 6, y + 53 + row * 6, 1.9f, i < on ? (d.storageUsed >= 90 ? accent : onCard) : 0xFF4A4C4F);
+            dot(c, 22 + i * 6, y + 53 + row * 6, 1.9f, i < on ? (d.storageUsed >= 90 ? accent : onCard) : faint);
         mono(c, d.storageDetail, 20, y + 78, 10.5f, mutedOnCard, w - 40);
     }
 
-    private void agenda(Canvas c, CardData d, float w, float h, Map<String, RectF> hits) {
+    protected void agenda(Canvas c, CardData d, float w, float h, Map<String, RectF> hits) {
         card(c, w, h, cardColor);
         mono(c, d.agendaTitle, 18, 28, 13, onCard, w - 36);
         if (d.events.isEmpty()) {
@@ -319,15 +327,15 @@ final class CardArt {
             }
         }
         float cx = w - 32, cy = h - 30;
-        dot(c, cx, cy, 17, 0xFFFFFFFF);
-        stroke.setColor(0xFF101011);
+        dot(c, cx, cy, 17, strong);
+        stroke.setColor(onStrong);
         stroke.setStrokeWidth(1.8f);
         line(c, cx - 6, cy, cx + 6, cy);
         line(c, cx, cy - 6, cx, cy + 6);
         hits.put("event_new", new RectF(cx - 24, cy - 24, w, h));
     }
 
-    private void usage(Canvas c, CardData d, float w, float h) {
+    protected void usage(Canvas c, CardData d, float w, float h) {
         card(c, w, h, cardColor);
         mono(c, d.usageTitle, 20, 26, 12, onCard, w - 40);
         if (d.usageDays.length == 0) {
@@ -341,7 +349,7 @@ final class CardArt {
         float slot = (w - 40) / n, bottom = h - 24, room = bottom - 68;
         for (int i = 0; i < n; i++) {
             float tall = Math.max(3, room * d.usageDays[i] / max), cx = 20 + slot * (i + 0.5f), half = Math.min(9, slot * 0.36f);
-            fill.setColor(i == n - 1 ? 0xFFFFFFFF : 0xFF4A4C4F);
+            fill.setColor(i == n - 1 ? strong : faint);
             rect.set(cx - half, bottom - tall, cx + half, bottom);
             c.drawRoundRect(rect, 2.5f, 2.5f, fill);
             text.setTypeface(Typeface.MONOSPACE);
@@ -351,20 +359,20 @@ final class CardArt {
         }
     }
 
-    private void music(Canvas c, CardData d, float w, float h, Map<String, RectF> hits) {
+    protected void music(Canvas c, CardData d, float w, float h, Map<String, RectF> hits) {
         card(c, w, h, cardColor);
         mono(c, d.musicTitle, 20, 26, 12, onCard, w - 52);
-        dot(c, w - 24, 22, 3.6f, d.playing ? accent : 0xFF4A4C4F);
+        dot(c, w - 24, 22, 3.6f, d.playing ? accent : faint);
         float cy = h / 2 + 14, gap = Math.min(64, w / 4);
-        dot(c, w / 2, cy, 24, 0xFFFFFFFF);
+        dot(c, w / 2, cy, 24, strong);
         if (d.playing) {
-            fill.setColor(0xFF101011);
+            fill.setColor(onStrong);
             rect.set(w / 2 - 7, cy - 8, w / 2 - 2, cy + 8);
             c.drawRoundRect(rect, 1, 1, fill);
             rect.set(w / 2 + 2, cy - 8, w / 2 + 7, cy + 8);
             c.drawRoundRect(rect, 1, 1, fill);
         } else {
-            triangle(c, w / 2 - 6, cy, 15, 9, 0xFF101011);
+            triangle(c, w / 2 - 6, cy, 15, 9, onStrong);
         }
         for (int side = -1; side <= 1; side += 2) {
             float x = w / 2 + side * gap;
@@ -378,7 +386,7 @@ final class CardArt {
         hits.put("music_next", new RectF(w / 2 + gap / 2, 36, w, h));
     }
 
-    private void triangle(Canvas c, float x, float cy, float length, float half, int color) {
+    protected void triangle(Canvas c, float x, float cy, float length, float half, int color) {
         path.reset();
         path.moveTo(x, cy - half);
         path.lineTo(x + length, cy);
@@ -388,7 +396,7 @@ final class CardArt {
         c.drawPath(path, fill);
     }
 
-    private void toggles(Canvas c, CardData d, float w, float h, Map<String, RectF> hits) {
+    protected void toggles(Canvas c, CardData d, float w, float h, Map<String, RectF> hits) {
         String[] names = {"wifi", "bluetooth", "torch", "location", "volume", "rotation"};
         boolean[] on = {d.wifi, d.bluetooth, d.torch, d.location, false, d.rotation};
         int cols = w >= 460 ? 6 : 3, rows = 6 / cols;
@@ -408,7 +416,7 @@ final class CardArt {
         }
     }
 
-    private void icon(Canvas c, String name, int color) {
+    protected void icon(Canvas c, String name, int color) {
         switch (name) {
             case "wifi":
                 dot(c, 0, 8, 2, color);

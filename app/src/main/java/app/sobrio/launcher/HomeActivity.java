@@ -52,7 +52,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** Pantalla de inicio y lista de todas las apps. */
-public final class HomeActivity extends Activity implements AppRepo.Listener, DotsHome.Host {
+public final class HomeActivity extends Activity implements AppRepo.Listener, CardHome.Host {
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
 
@@ -62,7 +62,7 @@ public final class HomeActivity extends Activity implements AppRepo.Listener, Do
     private Cells cells;
     private int builtRevision;
     private AppWidgetHost widgetHost;
-    private DotsHome dots;
+    private CardHome dots;
 
     private SwipeFrame root;
     private FrameLayout home;
@@ -101,7 +101,7 @@ public final class HomeActivity extends Activity implements AppRepo.Listener, Do
         super.onCreate(null); // La interfaz se reconstruye siempre desde los ajustes.
         config = Config.get(this);
         repo = AppRepo.get(this);
-        widgetHost = new AppWidgetHost(getApplicationContext(), DotsHome.HOST_ID);
+        widgetHost = new AppWidgetHost(getApplicationContext(), CardHome.HOST_ID);
         build();
         repo.reload();
     }
@@ -127,11 +127,12 @@ public final class HomeActivity extends Activity implements AppRepo.Listener, Do
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
-        if (dots != null && (request == DotsHome.BIND || request == DotsHome.CONFIGURE)) dots.onResult(request, result == RESULT_OK);
+        if (dots != null && (request == CardHome.BIND || request == CardHome.CONFIGURE || request == CardHome.PHOTO))
+            dots.onResult(request, result == RESULT_OK, data);
     }
 
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
-        if (dots != null && request == DotsHome.CALENDAR) dots.onCalendarAnswer();
+        if (dots != null && request == CardHome.CALENDAR) dots.onCalendarAnswer();
     }
 
     @Override protected void onStop() {
@@ -146,6 +147,7 @@ public final class HomeActivity extends Activity implements AppRepo.Listener, Do
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (dots != null) dots.stopEditing();
+        if (dots != null && !drawerOpen) dots.restorePage(0);
         closeDrawer(true); // Botón de inicio estando ya en inicio.
     }
 
@@ -206,14 +208,20 @@ public final class HomeActivity extends Activity implements AppRepo.Listener, Do
                 closeDrawer(true);
                 return true;
             }
+            @Override public boolean onSwipeSide(boolean toLeft, float x, float y) {
+                return !drawerOpen && dots != null && !SwipeFrame.canScroll(home, x, y, toLeft ? 1 : -1, true)
+                        && dots.swipePage(toLeft);
+            }
         });
 
         home = new FrameLayout(this);
+        int page = dots == null ? 0 : dots.page();
         if (dots != null) dots.stop();
         dots = null;
-        if (config.is("home_style", "dots")) {
-            dots = new DotsHome(this, this, config, repo, palette, widgetHost);
+        if (!config.is("home_style", "classic")) {
+            dots = new CardHome(this, this, config, repo, palette, widgetHost);
             home.addView(dots.view, new FrameLayout.LayoutParams(MATCH, MATCH));
+            dots.restorePage(page);
             dots.battery(battery, batteryStatus);
         } else {
             buildHome();
@@ -253,7 +261,9 @@ public final class HomeActivity extends Activity implements AppRepo.Listener, Do
             getWindow().setBackgroundDrawable(new ColorDrawable(palette.backgroundWithAlpha(config.num("dim"))));
         } else {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
-            getWindow().setBackgroundDrawable(new ColorDrawable(palette.background));
+            getWindow().setBackgroundDrawable(!palette.glass ? new ColorDrawable(palette.background)
+                    : new GridDrawable(palette.background, palette.backgroundEnd, config.bool("glass_grid") ? palette.grid : 0,
+                            getResources().getDisplayMetrics().density));
         }
         palette.applyBars(getWindow(), config.bool("fullscreen"));
         String orientation = config.str("orientation");
@@ -522,6 +532,7 @@ public final class HomeActivity extends Activity implements AppRepo.Listener, Do
     // ---- Lista de apps ----
 
     @Override public void wireApp(View view, AppItem app) { wire(view, app, true); }
+    @Override public void launchApp(AppItem app, View from) { launch(app, from); }
     @Override public void stopSwipe() { root.stopTracking(); }
     @Override public void configSaved() { builtRevision = config.revision; }
 

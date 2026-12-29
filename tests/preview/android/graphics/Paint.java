@@ -12,7 +12,8 @@ public class Paint {
     public void setTypeface(Typeface f) { face = f; }
     public void setTextSize(float s) { size = s; }
     public void setLetterSpacing(float s) { spacing = s; }
-    Font font() { return new Font(face.name, Font.PLAIN, 100).deriveFont(size); }
+    Shader shader; public Shader setShader(Shader s) { return shader = s; }
+    Font font() { return new Font(face.name, face.style, 100).deriveFont(size); }
     static final java.awt.font.FontRenderContext FRC = new java.awt.font.FontRenderContext(null, true, true);
     public float measureText(String s) { return (float) font().getStringBounds(s, FRC).getWidth() + spacing * size * s.length(); }
 }

@@ -74,7 +74,8 @@ final class CardFeed {
     private boolean torchSearched;
     private long agendaAt, usageAt, storageAt, weatherTriedAt, weatherShownAt;
     private String weatherCity = "";
-    private Locale textLocale;
+    private Locale textLocale = Locale.getDefault();
+    private boolean glass;
 
     final CardData data = new CardData();
 
@@ -89,11 +90,22 @@ final class CardFeed {
     }
 
     private String str(int id) { return context.getString(id); }
-    private String caps(int id) { return str(id).toUpperCase(Locale.getDefault()); }
+    private String caps(int id) { return caps(str(id)); }
+
+    /** Mayúsculas en el estilo de puntos; solo la inicial en el de cristal. */
+    private String caps(String s) {
+        if (!glass) return s.toUpperCase(textLocale);
+        return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(textLocale) + s.substring(1);
+    }
 
     // ---- Ciclo ----
 
-    void start(Listener listener, List<Logic.Card> cards) {
+    void start(Listener listener, List<Logic.Card> cards, boolean glass) {
+        if (glass != this.glass) { // Los textos cambian de forma con el estilo.
+            this.glass = glass;
+            usageAt = storageAt = weatherShownAt = 0;
+            data.battery = -1;
+        }
         this.listener = listener;
         active.clear();
         for (Logic.Card card : cards) active.add(card.type);
@@ -153,15 +165,42 @@ final class CardFeed {
 
     private void clock() {
         Date now = new Date();
+        Calendar today = Calendar.getInstance();
+        data.hour = today.get(Calendar.HOUR_OF_DAY);
+        data.minute = today.get(Calendar.MINUTE);
+        data.shortDate = caps(DateFormat.format("EEE d MMM", now).toString().replace(".", ""));
+        month(today);
         data.weekday = DateFormat.format("EEEE", now).toString().toUpperCase(textLocale);
         data.day = DateFormat.format("d MMMM yyyy", now).toString().toUpperCase(textLocale);
         data.time = DateFormat.format(DateFormat.is24HourFormat(context) ? "HH:mm" : "h:mm", now).toString();
         // El dibujo solo tiene cifras latinas.
         if (!DotFont.supports(data.time)) data.time = String.format(Locale.ROOT, "%tR", now);
-        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        int hour = data.hour;
         data.greeting = caps(hour < 5 || hour >= 19 ? R.string.good_night
                 : hour < 12 ? R.string.good_morning : R.string.good_afternoon);
         changed("clock");
+        changed("time");
+    }
+
+    private void month(Calendar today) {
+        int day = today.get(Calendar.DAY_OF_MONTH), days = today.getActualMaximum(Calendar.DAY_OF_MONTH);
+        String title = caps(DateFormat.format("LLLL yyyy", today).toString());
+        if (day == data.monthToday && title.equals(data.monthTitle)) return;
+        int first = today.getFirstDayOfWeek();
+        Calendar one = (Calendar) today.clone();
+        one.set(Calendar.DAY_OF_MONTH, 1);
+        data.monthOffset = (one.get(Calendar.DAY_OF_WEEK) - first + 7) % 7;
+        data.monthDays = days;
+        data.monthToday = day;
+        data.monthTitle = title;
+        String[] letters = new String[7];
+        while (one.get(Calendar.DAY_OF_WEEK) != first) one.add(Calendar.DAY_OF_MONTH, 1);
+        for (int i = 0; i < 7; i++) {
+            letters[i] = DateFormat.format("EEEEE", one).toString().toUpperCase(textLocale);
+            one.add(Calendar.DAY_OF_MONTH, 1);
+        }
+        data.weekLetters = letters;
+        changed("calendar");
     }
 
     void battery(int percent, int status) {
@@ -361,7 +400,8 @@ final class CardFeed {
                         long minutes = bins[DAYS - 1] / MINUTE;
                         data.usageDays = bins;
                         data.dayLetters = letters;
-                        data.usageToday = minutes >= 60 ? minutes / 60 + "H " + minutes % 60 + "M" : minutes + "M";
+                        data.usageToday = glass ? (minutes >= 60 ? minutes / 60 + " h " : "") + minutes % 60 + " min"
+                                : minutes >= 60 ? minutes / 60 + "H " + minutes % 60 + "M" : minutes + "M";
                         changed("usage");
                     }
                 });
@@ -406,8 +446,8 @@ final class CardFeed {
                 main.post(new Runnable() {
                     @Override public void run() {
                         data.storageUsed = (int) Math.round(100.0 * (total - free) / total);
-                        data.storageDetail = context.getString(R.string.storage_detail,
-                                (int) Math.round(free / 1e9), (int) Math.round(total / 1e9)).toUpperCase(textLocale);
+                        data.storageDetail = caps(context.getString(R.string.storage_detail,
+                                (int) Math.round(free / 1e9), (int) Math.round(total / 1e9)));
                         changed("storage");
                     }
                 });
@@ -466,7 +506,7 @@ final class CardFeed {
         if (!force && !(stale && mayTry)) return;
         weatherTriedAt = now;
         final String url = "https://api.open-meteo.com/v1/forecast?latitude=" + place[1].trim() + "&longitude=" + place[2].trim()
-                + "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m&forecast_hours=13&timezone=auto";
+                + "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m&daily=temperature_2m_max,temperature_2m_min&forecast_hours=13&timezone=auto";
         worker.execute(new Runnable() {
             @Override public void run() {
                 JSONObject reply = null;
@@ -516,12 +556,17 @@ final class CardFeed {
         }
         data.temperature = Math.round(current.getDouble("temperature_2m")) + "°";
         data.skyKind = Logic.skyKind(code, current.optInt("is_day", 1) == 1);
-        int sky = code == 0 ? R.string.sky_clear : code == 1 ? R.string.sky_mostly : code == 2 ? R.string.sky_partly
+        int sky = code == 0 ? R.string.sky_clear : code == 1 ? R.string.sky_mostly : code == 2 ? glass ? R.string.sky_partly_full : R.string.sky_partly
                 : code == 3 ? R.string.sky_cloudy : code <= 48 ? R.string.sky_fog : code <= 57 ? R.string.sky_drizzle
                 : data.skyKind == CardArt.RAIN ? R.string.sky_rain : data.skyKind == CardArt.SNOW ? R.string.sky_snow
                 : R.string.sky_storm;
         data.sky = caps(sky);
-        data.city = name.toUpperCase(textLocale);
+        data.city = caps(name);
+        JSONObject daily = reply.optJSONObject("daily");
+        JSONArray high = daily == null ? null : daily.optJSONArray("temperature_2m_max");
+        JSONArray low = daily == null ? null : daily.optJSONArray("temperature_2m_min");
+        data.range = high == null || low == null || high.isNull(0) || low.isNull(0) ? ""
+                : context.getString(R.string.weather_range, Math.round(high.getDouble(0)), Math.round(low.getDouble(0)));
         data.hourly = values;
         data.hourLabels = labels.toArray(new String[0]);
         data.weatherReady = true;

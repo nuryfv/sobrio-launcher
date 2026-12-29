@@ -7,20 +7,22 @@ android {
         applicationId "app.sobrio.launcher"
         minSdk 23
         targetSdk 34
-        versionCode 2
-        versionName "2.0"
+        versionCode 3
+        versionName "3.0"
     }
+    // Release signing is optional and read from the environment, so no key lives in the repository.
+    def releaseKey = System.getenv("SOBRIO_KEYSTORE")
     signingConfigs {
-        // Clave de prueba. Para publicar la app, crea una propia y no la subas al repositorio.
-        local {
-            storeFile rootProject.file("sobrio.keystore")
-            storePassword "sobrio123"
-            keyAlias "sobrio"
-            keyPassword "sobrio123"
+        if (releaseKey) {
+            release {
+                storeFile file(releaseKey)
+                storePassword System.getenv("SOBRIO_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("SOBRIO_KEY_ALIAS") ?: "sobrio"
+                keyPassword System.getenv("SOBRIO_KEYSTORE_PASSWORD")
+            }
         }
     }
     buildTypes {
-        debug { signingConfig signingConfigs.local }
-        release { signingConfig signingConfigs.local }
+        release { if (releaseKey) signingConfig signingConfigs.release }
     }
 }

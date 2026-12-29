@@ -9,6 +9,7 @@ import android.graphics.Canvas;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
@@ -44,8 +45,8 @@ final class AppRepo {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Listener> listeners = new ArrayList<>();
     private final Map<String, Bitmap> icons = new HashMap<>();
-    /** Icono original, o un símbolo monocromo sobre un círculo oscuro o claro. */
-    static final int NORMAL = 0, DARK = 1, LIGHT = 2;
+    /** Icono original; símbolo monocromo sobre círculo oscuro o claro; o sobre una placa de cristal. */
+    static final int NORMAL = 0, DARK = 1, LIGHT = 2, GLASS = 3, GLASS_LIGHT = 4;
 
     private int iconPx;
     private int iconGeneration;
@@ -184,7 +185,7 @@ final class AppRepo {
         final int generation = iconGeneration;
         worker.execute(new Runnable() {
             @Override public void run() {
-                final Bitmap bitmap = look == NORMAL ? render(app, px) : renderMono(app, px, look == LIGHT);
+                final Bitmap bitmap = look == NORMAL ? render(app, px) : renderMono(app, px, look);
                 if (bitmap == null) return;
                 main.post(new Runnable() {
                     @Override public void run() {
@@ -197,24 +198,22 @@ final class AppRepo {
     }
 
     /** Usa el icono temático de la app (Android 13 o superior) o, si no lo tiene, su versión en gris. */
-    private Bitmap renderMono(AppItem app, int px, boolean light) {
+    private Bitmap renderMono(AppItem app, int px, int look) {
+        boolean glass = look >= GLASS;
+        int plate = look == LIGHT ? 0xFFE4E5E7 : look == DARK ? 0xFF101112 : look == GLASS ? 0x38DCE8F5 : 0x80FFFFFF;
+        int ink = look == LIGHT || look == GLASS_LIGHT ? 0xFF17202A : 0xFFF2F5F8;
         try {
             Drawable icon = app.info.getIcon(0);
             if (icon == null) icon = context.getPackageManager().getDefaultActivityIcon();
-            Bitmap square = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
-            Canvas canvas = new Canvas(square);
-            canvas.drawColor(light ? 0xFFE4E5E7 : 0xFF101112);
-            Drawable symbol = null;
             boolean adaptive = icon.getClass().getName().equals("android.graphics.drawable.AdaptiveIconDrawable");
-            if (adaptive && Build.VERSION.SDK_INT >= 33) {
-                symbol = (Drawable) icon.getClass().getMethod("getMonochrome").invoke(icon);
-            }
+            Bitmap content = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+            Drawable symbol = adaptive ? monochrome(icon) : null;
             if (symbol != null) {
                 symbol = symbol.mutate();
-                symbol.setTint(light ? 0xFF17181A : 0xFFF2F3F4);
+                symbol.setTint(ink);
                 int extra = px / 4; // Las capas miden 108 de las que se ven 72.
                 symbol.setBounds(-extra, -extra, px + extra, px + extra);
-                symbol.draw(canvas);
+                symbol.draw(new Canvas(content));
             } else {
                 Bitmap plain = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
                 int inset = adaptive ? 0 : px / 6;
@@ -224,17 +223,41 @@ final class AppRepo {
                 gray.setSaturation(0);
                 Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
                 paint.setColorFilter(new ColorMatrixColorFilter(gray));
-                canvas.drawBitmap(plain, 0, 0, paint);
+                if (glass) paint.setAlpha(200); // Deja ver un poco el fondo.
+                new Canvas(content).drawBitmap(plain, 0, 0, paint);
                 plain.recycle();
             }
-            Bitmap round = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+            Bitmap out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(out);
             Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            paint.setShader(new BitmapShader(square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-            new Canvas(round).drawCircle(px / 2f, px / 2f, px / 2f, paint);
-            return round;
-        } catch (ReflectiveOperationException | RuntimeException e) {
+            float edge = glass ? Math.max(1, px / 70f) : 0, radius = glass ? px * 0.27f : px / 2f;
+            RectF shape = new RectF(edge, edge, px - edge, px - edge);
+            paint.setColor(plate);
+            canvas.drawRoundRect(shape, radius, radius, paint);
+            paint.setColor(0xFFFFFFFF);
+            paint.setShader(new BitmapShader(content, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(shape, radius, radius, paint);
+            if (glass) {
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(edge);
+                paint.setColor(look == GLASS ? 0x52E8F1FA : 0xB3FFFFFF);
+                canvas.drawRoundRect(shape, radius, radius, paint);
+            }
+            return out;
+        } catch (RuntimeException e) {
             Log.w("Sobrio", "Icono monocromo no disponible: " + app.key, e);
             return render(app, px);
+        }
+    }
+
+    /** Icono temático de la app, desde Android 13; null si no lo tiene. */
+    private static Drawable monochrome(Drawable adaptive) {
+        if (Build.VERSION.SDK_INT < 33) return null;
+        try {
+            return (Drawable) adaptive.getClass().getMethod("getMonochrome").invoke(adaptive);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
         }
     }
 

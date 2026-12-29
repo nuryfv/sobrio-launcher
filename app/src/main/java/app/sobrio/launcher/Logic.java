@@ -36,7 +36,7 @@ final class Logic {
 
     static {
         // La primera opción de cada "choice" es el valor por defecto.
-        choice("home_style", "classic", "dots");
+        choice("home_style", "classic", "dots", "glass");
         choice("layout", "split", "centered");
         choice("align", "center", "left");
         bool("show_clock", true);
@@ -60,6 +60,14 @@ final class Logic {
         text("cards", "weather:1:210\nclock:1:150\nbattery:1:120\nmessage:1:190\nagenda:1:140\n"
                 + "toggles:1:170\nmusic:1:110\nusage:1:140\nstorage:1:110");
         num("card_cols", 0, 0, 6);
+        // Estilo de cristal: cada fila de la cuadrícula son 120 de alto; "page#n" empieza otra página.
+        text("glass_cards", "clock:2:240\nweather:2:240\ncalendar:2:240\nphoto#1:2:240\ntoggles:2:240\nagenda:2:240\n"
+                + "message:2:240\nmusic:2:120\nbattery:2:120\npage#1:1:120\ntime:2:120\nusage:2:240\nphoto#2:2:240\nstorage:2:120");
+        num("glass_cell", 118, 80, 160);
+        choice("glass_tint", "navy", "graphite", "forest", "plum");
+        bool("glass_grid", true);
+        bool("photo_tint", true);
+        bool("show_dock", true);
         text("user_name");
         text("phrase");
         text("city");
@@ -173,6 +181,47 @@ final class Logic {
         }
 
         int widgetId() { return isWidget(type) ? parse(type.substring(7), -1) : -1; }
+    }
+
+    static boolean isPage(String type) { return type.startsWith("page#"); }
+    static boolean isPhoto(String type) { return type.startsWith("photo#"); }
+    static boolean isSpace(String type) { return type.startsWith("space#"); }
+    static boolean isApp(String type) { return type.startsWith("app@"); }
+
+    /** Reparte la lista en páginas; siempre hay al menos una. */
+    static List<List<Card>> pages(List<Card> cards) {
+        List<List<Card>> out = new ArrayList<>();
+        out.add(new ArrayList<Card>());
+        for (Card card : cards) {
+            if (isPage(card.type)) out.add(new ArrayList<Card>());
+            else out.get(out.size() - 1).add(card);
+        }
+        return out;
+    }
+
+    /** Posición de la lista donde termina una página. */
+    static int endOfPage(List<Card> cards, int page) {
+        for (int i = 0; i < cards.size(); i++) if (isPage(cards.get(i).type) && page-- == 0) return i;
+        return cards.size();
+    }
+
+    /** Primer nombre libre: photo#1, photo#2... */
+    static String freeKey(List<Card> cards, String prefix) {
+        for (int n = 1; ; n++) {
+            boolean used = false;
+            for (Card card : cards) used |= card.type.equals(prefix + n);
+            if (!used) return prefix + n;
+        }
+    }
+
+    static final int ROW = 120;
+
+    static int rows(int height) { return Math.max(1, Math.round(height / (float) ROW)); }
+
+    /** Columnas pares de la cuadrícula de cristal, según el tamaño de casilla pedido. */
+    static int glassColumns(int availableDp, int cellDp, int gapDp) {
+        int fit = 2 * Math.round((availableDp + gapDp) / (2f * (cellDp + gapDp)));
+        return Math.max(4, Math.min(cellDp >= 100 ? 8 : 12, fit));
     }
 
     static boolean isWidget(String type) { return type.startsWith("widget#"); }

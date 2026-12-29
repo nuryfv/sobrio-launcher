@@ -60,6 +60,21 @@ public final class LogicTest {
         eq(5, Logic.skyKind(81, true));
         eq(6, Logic.skyKind(86, true));
         eq(7, Logic.skyKind(95, true));
+        List<Logic.Card> two = Logic.parseCards("a:1:120\npage#1:1:120\nb:1:120\nc:1:120");
+        eq(2, Logic.pages(two).size());
+        eq(2, Logic.pages(two).get(1).size());
+        eq(1, Logic.endOfPage(two, 0));
+        eq(4, Logic.endOfPage(two, 1));
+        eq("page#2", Logic.freeKey(two, "page#"));
+        eq(1, Logic.pages(new java.util.ArrayList<Logic.Card>()).size());
+        eq(8, Logic.glassColumns(1216, 118, 16));
+        eq(6, Logic.glassColumns(736, 118, 16));
+        eq(4, Logic.glassColumns(347, 118, 16));
+        eq(2, Logic.rows(240));
+        eq(1, Logic.rows(20));
+        String glass = (String) Logic.SPECS.get("glass_cards").def;
+        eq(glass, Logic.formatCards(Logic.parseCards(glass)));
+        eq(1, Logic.parseCards("app@com.a/.B$C#0:1:120").size());
         System.out.println("OK: " + checks + " comprobaciones");
     }
 }

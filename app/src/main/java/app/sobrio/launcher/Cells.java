@@ -38,8 +38,9 @@ final class Cells {
         showText = !config.is("style", "icons");
         int iconDp = config.num("icon_size");
         iconPx = dp(iconDp);
-        look = config.is("home_style", "dots") && config.bool("mono_icons")
-                ? palette.dark ? AppRepo.LIGHT : AppRepo.DARK : AppRepo.NORMAL;
+        look = config.is("home_style", "classic") || !config.bool("mono_icons") ? AppRepo.NORMAL
+                : palette.glass ? palette.dark ? AppRepo.GLASS : AppRepo.GLASS_LIGHT
+                : palette.dark ? AppRepo.LIGHT : AppRepo.DARK;
         textSize = config.num("text_size");
         if (!showIcon) widthDp = textSize * 13;
         else if (!showText) widthDp = iconDp + 36;
