@@ -4,7 +4,7 @@
 # Signs with a throwaway local key unless SOBRIO_KEYSTORE and SOBRIO_KEYSTORE_PASSWORD are set.
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION_CODE=3 VERSION_NAME=3.0
+VERSION_CODE=3 VERSION_NAME=0.3
 SDK=/usr/lib/android-sdk/platforms/android-23/android.jar
 OUT=build/manual
 rm -rf $OUT; mkdir -p $OUT/gen $OUT/classes

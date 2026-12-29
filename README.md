@@ -8,7 +8,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-E0A458.svg)](LICENSE)
 ![Android 6.0+](https://img.shields.io/badge/Android-6.0%2B-3DDC84.svg?logo=android&logoColor=white)
-![Version 3.0](https://img.shields.io/badge/Version-3.0-1B3145.svg)
+![Version 0.3](https://img.shields.io/badge/Version-0.3-1B3145.svg)
 ![Dependencies: none](https://img.shields.io/badge/Dependencies-none-555B60.svg)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-F0321E.svg)](#contributing)
 
@@ -169,7 +169,7 @@ For larger changes, please [open an issue](https://github.com/nuryfv/sobrio-laun
 
 ## Project status
 
-Sobrio is young. Version 3.0 introduces the Glass style, pages and photos, and still needs testing on real tablets. If something looks wrong on yours, please report it with the model, the Android version and a screenshot.
+Sobrio is young. Version 0.3 introduces the Glass style, pages and photos, and still needs testing on real tablets. If something looks wrong on yours, please report it with the model, the Android version and a screenshot.
 
 ## License
 

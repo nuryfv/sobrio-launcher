@@ -8,7 +8,7 @@ android {
         minSdk 23
         targetSdk 34
         versionCode 3
-        versionName "3.0"
+        versionName "0.3"
     }
     // Release signing is optional and read from the environment, so no key lives in the repository.
     def releaseKey = System.getenv("SOBRIO_KEYSTORE")
